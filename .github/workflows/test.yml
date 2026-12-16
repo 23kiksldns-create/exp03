@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       snapshot:
-        description: 'Snapshot release tag (e.g. snap-f63945f)'
+        description: 'Snapshot release tag (e.g. snap-cc55d4d)'
         required: true
         type: string
       plan:
@@ -19,6 +19,7 @@ permissions:
 
 env:
   PW_VERSION: '1.52.0'
+  MATH_RELEASE: 'math-exp03-v2'
   EXP03_FAST_BOOK_INDEX: '0'
 
 jobs:
@@ -133,6 +134,22 @@ jobs:
           tar --zstd -xf .snap/*.tar.zst
           rm -rf .snap
 
+      - name: Cache immutable math (${{ env.MATH_RELEASE }})
+        id: math-cache
+        uses: actions/cache@v4
+        with:
+          path: DELIVERY/FINAL/math
+          key: exp03-math-v2-${{ env.MATH_RELEASE }}
+
+      - name: Download immutable math if cache miss
+        if: steps.math-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p DELIVERY/FINAL/math
+          gh release download "${{ env.MATH_RELEASE }}" --repo "${{ github.repository }}" --dir DELIVERY/FINAL/math --clobber
+          ls -lh DELIVERY/FINAL/math | head -n 25
+
       - name: Setup Node 22
         uses: actions/setup-node@v4
         with:
@@ -178,6 +195,7 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/.ci-pw/node_modules
           EXP03_MATH: ${{ github.workspace }}/DELIVERY/FINAL/math
+          EXP03_QA_DELIVERY: ${{ github.workspace }}/DELIVERY/FINAL
           EXP03_FAST_BOOK_INDEX: '0'
           CI_SNAPSHOT: ${{ inputs.snapshot }}
           CI_PLAN: ${{ inputs.plan }}
@@ -243,6 +261,7 @@ jobs:
       - name: Execute qa/ci/run.sh ${{ matrix.task }}
         env:
           EXP03_MATH: ${{ github.workspace }}/DELIVERY/FINAL/math
+          EXP03_QA_DELIVERY: ${{ github.workspace }}/DELIVERY/FINAL
           EXP03_FAST_BOOK_INDEX: '0'
           CI_INCOMING_DIR: ${{ github.workspace }}/.ci-incoming
           CI_SNAPSHOT: ${{ inputs.snapshot }}
