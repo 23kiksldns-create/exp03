@@ -118,8 +118,8 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           if [ "${{ runner.os }}" = "Linux" ]; then
-            if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v zstd >/dev/null 2>&1; then
-              sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg zstd
+            if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v zstd >/dev/null 2>&1 || ! command -v zsh >/dev/null 2>&1; then
+              sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg zstd zsh unzip
             fi
           else
             if ! command -v zstd >/dev/null 2>&1; then brew install zstd; fi
@@ -134,6 +134,7 @@ jobs:
           gh release download "${{ inputs.snapshot }}" --repo "${{ github.repository }}" --pattern "*.tar.zst" --dir .snap
           tar --zstd -xf .snap/*.tar.zst
           rm -rf .snap
+          if [ -f DELIVERY/FINAL/frontend.zip ] && [ ! -d DELIVERY/FINAL/frontend ]; then unzip -q DELIVERY/FINAL/frontend.zip -d DELIVERY/FINAL/frontend; fi
 
       - name: Cache immutable math (${{ env.MATH_RELEASE }})
         id: math-cache
@@ -238,6 +239,7 @@ jobs:
           gh release download "${{ inputs.snapshot }}" --repo "${{ github.repository }}" --pattern "*.tar.zst" --dir .snap
           tar --zstd -xf .snap/*.tar.zst
           rm -rf .snap
+          if [ -f DELIVERY/FINAL/frontend.zip ] && [ ! -d DELIVERY/FINAL/frontend ]; then unzip -q DELIVERY/FINAL/frontend.zip -d DELIVERY/FINAL/frontend; fi
 
       - name: Download parallel task artifacts
         uses: actions/download-artifact@v4
