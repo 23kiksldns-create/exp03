@@ -17,6 +17,11 @@ on:
         required: false
         default: '4'
         type: string
+      role:
+        description: '§17f proof role (ADMISSION or INDEPENDENT)'
+        required: false
+        default: 'ADMISSION'
+        type: string
 
 permissions:
   contents: read
@@ -214,6 +219,7 @@ jobs:
           CI_COMMIT: ${{ needs.plan.outputs.commit }}
           CI_RUNNER: ${{ matrix.runner }}
           CI_RUN_ID: ${{ github.run_id }}
+          CI_ROLE: ${{ inputs.role || 'ADMISSION' }}
         run: bash qa/ci/run.sh "${{ matrix.task }}"
 
       - name: Upload ci-results (${{ matrix.task }})
@@ -283,7 +289,37 @@ jobs:
           CI_COMMIT: ${{ needs.plan.outputs.commit }}
           CI_RUNNER: ${{ matrix.runner }}
           CI_RUN_ID: ${{ github.run_id }}
+          CI_ROLE: ${{ inputs.role || 'ADMISSION' }}
         run: bash qa/ci/run.sh "${{ matrix.task }}"
+
+      - name: Compute §17f proof digest
+        id: proof
+        if: success()
+        run: |
+          PROOF=""
+          if [ -f qa/INDEPENDENT.json ]; then
+            PROOF="qa/INDEPENDENT.json"
+          elif [ -f qa/ADMISSION.json ]; then
+            PROOF="qa/ADMISSION.json"
+          fi
+          if [ -n "$PROOF" ]; then
+            if command -v sha256sum >/dev/null 2>&1; then
+              DIGEST="$(sha256sum "$PROOF" | cut -d' ' -f1)"
+            else
+              DIGEST="$(shasum -a 256 "$PROOF" | cut -d' ' -f1)"
+            fi
+            echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+            echo "file=${PROOF}" >> "$GITHUB_OUTPUT"
+            echo "Proof ready: ${PROOF} -> av-${DIGEST}"
+          fi
+
+      - name: Upload §17f proof artifact (av-<sha256>)
+        if: success() && steps.proof.outputs.digest != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: av-${{ steps.proof.outputs.digest }}
+          path: ${{ steps.proof.outputs.file }}
+          retention-days: 14
 
       - name: Upload ci-results (${{ matrix.task }})
         if: always()
@@ -291,5 +327,5 @@ jobs:
         with:
           name: ci-results-${{ matrix.task }}
           path: ci-results/
-          retention-days: 7
+          retention-days: 14
           if-no-files-found: warn
