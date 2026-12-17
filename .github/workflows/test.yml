@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       snapshot:
-        description: 'Snapshot release tag (e.g. snap-cc55d4d)'
+        description: 'Snapshot release tag (e.g. snap-82efab1)'
         required: true
         type: string
       plan:
@@ -18,14 +18,14 @@ permissions:
   actions: read
 
 env:
-  PW_VERSION: '1.52.0'
+  PW_CACHE_KEY: 'pw-latest-u24-v2'
   MATH_RELEASE: 'math-exp03-v2'
   EXP03_FAST_BOOK_INDEX: '0'
 
 jobs:
   plan:
     name: Build Matrix (${{ inputs.plan }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.parse.outputs.matrix }}
@@ -73,10 +73,11 @@ jobs:
               for item in items:
                   if isinstance(item, str):
                       tid = item
-                      runner = "macos-latest" if tid == "safari" else "ubuntu-latest"
+                      runner = "macos-latest" if tid == "safari" else "ubuntu-24.04"
                   else:
                       tid = item["id"]
-                      runner = "macos-latest" if tid == "safari" else item.get("runner", "ubuntu-latest")
+                      r = item.get("runner", "ubuntu-24.04")
+                      runner = "macos-latest" if tid == "safari" else ("ubuntu-24.04" if r == "ubuntu-latest" else r)
                   out.append({"task": tid, "runner": runner})
               return out
 
@@ -177,14 +178,14 @@ jobs:
             .ci-pw
             ~/.cache/ms-playwright
             ~/Library/Caches/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ env.PW_VERSION }}-v1
+          key: ${{ runner.os }}-${{ env.PW_CACHE_KEY }}
 
       - name: Install Playwright & browsers (chromium, webkit)
         run: |
           mkdir -p .ci-pw
           if [ ! -d ".ci-pw/node_modules/playwright" ]; then
             npm --prefix .ci-pw init -y >/dev/null 2>&1 || true
-            npm --prefix .ci-pw install --no-audit --no-fund "playwright@${PW_VERSION}" "playwright-core@${PW_VERSION}"
+            npm --prefix .ci-pw install --no-audit --no-fund playwright@latest playwright-core@latest
           fi
           if [ "${{ runner.os }}" = "Linux" ]; then
             npx --prefix .ci-pw playwright install-deps chromium webkit
